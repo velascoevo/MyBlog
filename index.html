@@ -559,6 +559,39 @@
     .related-list { display: flex; flex-wrap: wrap; gap: 10px; }
     .related-list a { padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; color: var(--cyan); font-size: 12px; }
     .related-list a:hover { border-color: var(--blue); }
+    .comments, .contact {
+      max-width: 760px;
+      margin: 38px auto 0;
+      padding: 22px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: rgba(16, 36, 58, 0.55);
+    }
+    .comments h2, .contact h2 { margin: 0 0 14px; font-size: 18px; }
+    .comment-list { display: grid; gap: 10px; margin-bottom: 16px; }
+    .comment-item { padding: 12px; border-left: 2px solid var(--cyan); background: rgba(7, 17, 31, 0.35); }
+    .comment-item strong { display: block; margin-bottom: 5px; font-size: 12px; }
+    .comment-item p { margin: 0; color: var(--muted); font-size: 13px; }
+    .comment-form, .contact-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .comment-form textarea, .contact-form textarea,
+    .comment-form input, .contact-form input {
+      width: 100%; min-height: 42px; padding: 10px 12px;
+      border: 1px solid var(--line); border-radius: 9px; outline: none;
+      color: var(--white); background: rgba(7, 17, 31, 0.65); font-size: 12px;
+    }
+    .comment-form textarea, .contact-form textarea { min-height: 100px; resize: vertical; }
+    .comment-form textarea, .comment-form button, .comment-form .form-message,
+    .contact-form textarea, .contact-form button, .contact-form .form-message {
+      grid-column: 1 / -1;
+    }
+    .comment-form .btn, .contact-form .btn { justify-self: start; cursor: pointer; }
+    .contact { margin-top: 0; }
+    :root[data-theme="light"] .comments, :root[data-theme="light"] .contact,
+    :root[data-theme="light"] .comment-item { background: #edf5fb; }
+    :root[data-theme="light"] .comment-form textarea, :root[data-theme="light"] .contact-form textarea,
+    :root[data-theme="light"] .comment-form input, :root[data-theme="light"] .contact-form input {
+      color: #10243a; background: #fff;
+    }
 
     .about, .privacy {
       margin-bottom: 38px;
@@ -636,6 +669,9 @@
       .content-tools { align-items: stretch; flex-direction: column; }
       .search-field { max-width: none; }
       .reader-top { align-items: flex-start; flex-direction: column; }
+      .comment-form, .contact-form { grid-template-columns: 1fr; }
+      .comment-form textarea, .comment-form button, .comment-form .form-message,
+      .contact-form textarea, .contact-form button, .contact-form .form-message { grid-column: 1; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -769,6 +805,17 @@
           <h2 id="related-title">Sigue explorando</h2>
           <div class="related-list" id="related-list"></div>
         </section>
+        <section class="comments" aria-labelledby="comments-title">
+          <h2 id="comments-title">Comentarios</h2>
+          <div class="comment-list" id="comment-list"></div>
+          <form class="comment-form" id="comment-form">
+            <input name="author_name" type="text" maxlength="80" placeholder="Tu nombre" required>
+            <input name="author_email" type="email" maxlength="254" placeholder="Tu correo" required>
+            <textarea name="content" maxlength="3000" minlength="3" placeholder="Escribe un comentario" required></textarea>
+            <button class="btn" type="submit">Enviar comentario</button>
+            <p class="form-message" id="comment-message" aria-live="polite"></p>
+          </form>
+        </section>
       </div>
     </section>
 
@@ -781,20 +828,32 @@
       <div>
         <p class="eyebrow">Una buena idea, de vez en cuando</p>
         <h2 id="newsletter-title">Tu próxima lectura empieza aquí.</h2>
-        <p>Deja tu correo para probar el formulario de suscripción.</p>
+        <p>Deja tu correo para guardar tu suscripción en Vértice.</p>
         <p class="form-message" id="form-message" aria-live="polite"></p>
-        <p class="form-note">La suscripción todavía no está conectada a un servicio. Este formulario no envía ni guarda tu correo.</p>
+        <p class="form-note">Tu correo se almacena de forma local en SQLite y puede darse de baja mediante el sistema de suscripciones.</p>
       </div>
       <form class="newsletter-form" id="subscribe-form">
         <label for="email" class="visually-hidden">Tu correo electrónico</label>
         <input id="email" name="email" type="email" placeholder="Tu correo electrónico" required>
-        <button class="btn" type="submit">Comprobar formulario</button>
+        <button class="btn" type="submit">Suscribirme</button>
+      </form>
+    </section>
+
+    <section class="wrap contact" id="contacto" aria-labelledby="contact-title">
+      <h2 id="contact-title">Contacto</h2>
+      <form class="contact-form" id="contact-form">
+        <input name="name" type="text" maxlength="100" placeholder="Nombre" required>
+        <input name="email" type="email" maxlength="254" placeholder="Correo electrónico" required>
+        <input name="subject" type="text" maxlength="150" placeholder="Asunto">
+        <textarea name="message" maxlength="5000" minlength="10" placeholder="Mensaje" required></textarea>
+        <button class="btn" type="submit">Enviar mensaje</button>
+        <p class="form-message" id="contact-message" aria-live="polite"></p>
       </form>
     </section>
 
     <details class="wrap privacy" id="privacidad">
       <summary>Privacidad y transparencia</summary>
-      <p>Esta versión estática no conecta con servicios de analítica, comentarios ni newsletter, y no instala cookies propias. El cambio de tema solo afecta a esta visita. Al publicarla, configura HTTPS, una política de privacidad adecuada a los servicios que añadas y datos canónicos para tu dominio.</p>
+      <p>El sitio guarda suscripciones, comentarios enviados, mensajes de contacto y eventos analíticos internos en SQLite. Los comentarios son moderados antes de publicarse. Configura HTTPS y una política de privacidad adecuada antes de publicar en un dominio público.</p>
     </details>
   </main>
 
@@ -1015,6 +1074,7 @@
       document.querySelector('meta[property="og:description"]').content = description;
       document.querySelector("#reader-status").textContent = "";
       createArticleSchema(card, title, description, date);
+      loadComments(slug);
       reader.scrollIntoView();
       document.querySelector("#reader-title").focus({ preventScroll: true });
       updateReadingProgress();
@@ -1037,6 +1097,41 @@
         if (!copied) throw new Error("El navegador no permitió copiar el enlace.");
       }
       readerStatus.textContent = "Enlace copiado.";
+    }
+
+    async function apiRequest(url, options = {}) {
+      const response = await fetch(url, options);
+      let payload = {};
+      try { payload = await response.json(); } catch (_) {}
+      if (!response.ok) throw new Error(payload.error || "La solicitud no pudo completarse.");
+      return payload;
+    }
+
+    async function loadComments(slug) {
+      const list = document.querySelector("#comment-list");
+      list.replaceChildren();
+      try {
+        const comments = await apiRequest(`/api/posts/${encodeURIComponent(slug)}/comments`);
+        if (!comments.length) {
+          const empty = document.createElement("p");
+          empty.className = "form-note";
+          empty.textContent = "Aún no hay comentarios publicados.";
+          list.append(empty);
+          return;
+        }
+        for (const comment of comments) {
+          const item = document.createElement("article");
+          item.className = "comment-item";
+          const author = document.createElement("strong");
+          author.textContent = comment.author_name;
+          const content = document.createElement("p");
+          content.textContent = comment.content;
+          item.append(author, content);
+          list.append(item);
+        }
+      } catch (error) {
+        list.textContent = "No se pudieron cargar los comentarios.";
+      }
     }
 
     document.querySelector("#article-search").addEventListener("input", filterArticles);
@@ -1077,10 +1172,57 @@
         }
       }
     });
-    document.querySelector("#subscribe-form").addEventListener("submit", (event) => {
+    document.querySelector("#subscribe-form").addEventListener("submit", async (event) => {
       event.preventDefault();
-      document.querySelector("#form-message").textContent =
-        "La suscripción aún no está conectada. No se envió ni guardó tu correo.";
+      const form = event.currentTarget;
+      const message = document.querySelector("#form-message");
+      message.textContent = "Guardando...";
+      try {
+        const payload = await apiRequest("/api/subscribers", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: form.elements.email.value })
+        });
+        message.textContent = payload.message;
+        form.reset();
+      } catch (error) {
+        message.textContent = error.message;
+      }
+    });
+    document.querySelector("#comment-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!activeSlug) return;
+      const form = event.currentTarget;
+      const message = document.querySelector("#comment-message");
+      message.textContent = "Enviando...";
+      try {
+        const payload = await apiRequest(`/api/posts/${encodeURIComponent(activeSlug)}/comments`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(Object.fromEntries(new FormData(form)))
+        });
+        message.textContent = payload.message;
+        form.reset();
+      } catch (error) {
+        message.textContent = error.message;
+      }
+    });
+    document.querySelector("#contact-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const message = document.querySelector("#contact-message");
+      message.textContent = "Enviando...";
+      try {
+        const payload = await apiRequest("/api/contact", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(Object.fromEntries(new FormData(form)))
+        });
+        message.textContent = payload.message;
+        form.reset();
+      } catch (error) {
+        message.textContent = error.message;
+      }
     });
     window.addEventListener("popstate", renderArticle);
     window.addEventListener("scroll", updateReadingProgress, { passive: true });
