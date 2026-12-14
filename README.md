@@ -87,3 +87,53 @@ Las funcionalidades son las herramientas y capacidades concretas que hacen que e
 * **Fase 1 — Núcleo mínimo viable (MVP):** Publicación limpia y responsive, `HTTPS`, SEO básico y metadatos, buscador funcional, captura de correo y analítica web.
 * **Fase 2 — Retención y lectura:** Tabla de contenidos, barra de progreso, artículos relacionados, modo oscuro/claro, optimización de imágenes y caché.
 * **Fase 3 — Comunidad y crecimiento:** Comentarios moderados, series de artículos, *newsletter* automatizada, datos estructurados avanzados y contenidos o recursos descargables.
+
+---
+
+## Instalación local con Node.js y SQLite
+
+Requisitos: Node.js 22 o superior y npm.
+
+```bash
+npm install
+npm run db:init
+```
+
+El esquema completo se encuentra en `schema.sql` y crea `data/vertice.db`.
+Inicia el blog con:
+
+```bash
+ADMIN_TOKEN='usa-un-secreto-largo' npm start
+```
+
+Abre `http://localhost:3000`. Cambia el puerto con `PORT=8080`.
+
+Para desarrollo con reinicio automático:
+
+```bash
+ADMIN_TOKEN='usa-un-secreto-largo' npm run dev
+```
+
+Para crear un respaldo:
+
+```bash
+npm run db:backup
+```
+
+Los respaldos se guardan en `backups/`.
+
+### API y operaciones principales
+
+- `GET /api/health`: estado del servidor y SQLite.
+- `GET /api/posts`: listado publicado; admite `category`, `q` y `limit`.
+- `GET /api/posts/:slug`: artículo publicado.
+- `POST /api/subscribers`: crea una suscripción con `{ "email": "lectora@example.com" }`.
+- `GET /api/posts/:slug/comments`: comentarios aprobados.
+- `POST /api/posts/:slug/comments`: envía un comentario para moderación.
+- `POST /api/contact`: recibe nombre, correo, asunto y mensaje.
+- `POST /api/analytics`: registra un evento analítico.
+- `GET /api/admin/stats`: estadísticas internas; requiere `X-Admin-Token`.
+- `POST /api/admin/posts`: crea un artículo; requiere `X-Admin-Token`.
+
+El esquema cubre usuarios y permisos, categorías, etiquetas, artículos, revisiones,
+suscriptores, comentarios, mensajes de contacto, analítica, configuración y medios.
