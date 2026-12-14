@@ -142,6 +142,11 @@ Los respaldos se guardan en `backups/`.
 
 El esquema cubre usuarios y permisos, categorías, etiquetas, artículos, revisiones,
 suscriptores, comentarios, mensajes de contacto, analítica, configuración y medios.
-Las cuentas se crean desde el apartado **Cuenta y administración**. Las contraseñas se
+Las cuentas se crean desde la página independiente **Cuenta**. Las contraseñas se
 guardan con derivación `scrypt` y las sesiones usan tokens firmados. Para producción,
 define `AUTH_SECRET` con un valor aleatorio largo y `ADMIN_TOKEN` para operaciones administrativas externas.
+
+### Páginas independientes
+
+- `/auth.html`: registro e inicio de sesión de usuarios.
+- `/admin.html`: interfaz separada para crear, modificar y dar de baja artículos.

@@ -586,32 +586,6 @@
     }
     .comment-form .btn, .contact-form .btn { justify-self: start; cursor: pointer; }
     .contact { margin-top: 0; }
-    .account {
-      max-width: 760px;
-      margin: 38px auto;
-      padding: 22px;
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      background: rgba(16, 36, 58, 0.55);
-    }
-    .account h2 { margin: 0 0 14px; font-size: 18px; }
-    .auth-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    .auth-grid form, .article-admin form { display: grid; gap: 8px; }
-    .auth-grid input, .article-admin input, .article-admin select, .article-admin textarea {
-      width: 100%; min-height: 42px; padding: 10px 12px;
-      border: 1px solid var(--line); border-radius: 9px; outline: none;
-      color: var(--white); background: rgba(7, 17, 31, 0.65); font-size: 12px;
-    }
-    .article-admin textarea { min-height: 140px; resize: vertical; }
-    .article-admin { margin-top: 18px; }
-    .admin-post-list { display: grid; gap: 8px; margin-top: 16px; }
-    .admin-post-row { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 9px; }
-    .admin-post-row button { min-height: 34px; }
-    :root[data-theme="light"] .account { background: #edf5fb; }
-    :root[data-theme="light"] .auth-grid input, :root[data-theme="light"] .article-admin input,
-    :root[data-theme="light"] .article-admin select, :root[data-theme="light"] .article-admin textarea {
-      color: #10243a; background: #fff;
-    }
     :root[data-theme="light"] .comments, :root[data-theme="light"] .contact,
     :root[data-theme="light"] .comment-item { background: #edf5fb; }
     :root[data-theme="light"] .comment-form textarea, :root[data-theme="light"] .contact-form textarea,
@@ -716,6 +690,8 @@
         <a href="#articulos">Artículos</a>
         <a href="#articulos">Temas</a>
         <a href="#nosotros">Sobre Vértice</a>
+        <a href="/auth.html">Cuenta</a>
+        <a href="/admin.html">Administración</a>
         <a class="nav-cta" href="#newsletter">Suscríbete <span aria-hidden="true">↗</span></a>
         <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false" aria-label="Activar tema claro">
           <span aria-hidden="true">☼</span><span id="theme-label">Tema claro</span>
@@ -875,54 +851,6 @@
         <button class="btn" type="submit">Enviar mensaje</button>
         <p class="form-message" id="contact-message" aria-live="polite"></p>
       </form>
-    </section>
-
-    <section class="wrap account" id="cuenta" aria-labelledby="account-title">
-      <h2 id="account-title">Cuenta y administración</h2>
-      <div class="auth-grid">
-        <form id="register-form">
-          <h3>Registrarse</h3>
-          <input name="name" type="text" maxlength="100" placeholder="Nombre" required>
-          <input name="email" type="email" maxlength="254" placeholder="Correo electrónico" required>
-          <input name="password" type="password" minlength="8" placeholder="Contraseña (8 caracteres)" required>
-          <button class="btn" type="submit">Crear cuenta</button>
-        </form>
-        <form id="login-form">
-          <h3>Iniciar sesión</h3>
-          <input name="email" type="email" maxlength="254" placeholder="Correo electrónico" required>
-          <input name="password" type="password" placeholder="Contraseña" required>
-          <button class="btn alt" type="submit">Entrar</button>
-        </form>
-      </div>
-      <p class="form-message" id="account-message" aria-live="polite"></p>
-      <div class="article-admin" id="article-admin" hidden>
-        <h3 id="article-admin-title">Nuevo artículo</h3>
-        <form id="article-form">
-          <input type="hidden" name="id">
-          <input name="title" type="text" maxlength="250" placeholder="Título" required>
-          <input name="slug" type="text" maxlength="250" placeholder="slug-del-articulo">
-          <input name="excerpt" type="text" maxlength="500" placeholder="Resumen">
-          <select name="category_slug">
-            <option value="tecnologia">Tecnología</option>
-            <option value="diseno">Diseño</option>
-            <option value="bienestar">Bienestar digital</option>
-          </select>
-          <select name="status">
-            <option value="draft">Borrador</option>
-            <option value="review">En revisión</option>
-            <option value="scheduled">Programado</option>
-            <option value="published">Publicado</option>
-            <option value="archived">Archivado</option>
-          </select>
-          <input name="published_at" type="date">
-          <input name="seo_title" type="text" maxlength="250" placeholder="Título SEO">
-          <input name="meta_description" type="text" maxlength="500" placeholder="Meta descripción">
-          <textarea name="content_html" maxlength="200000" placeholder="Contenido HTML del artículo"></textarea>
-          <button class="btn" type="submit">Guardar artículo</button>
-        </form>
-        <button class="btn alt" type="button" id="new-article-button">Nuevo artículo</button>
-        <div class="admin-post-list" id="admin-post-list"></div>
-      </div>
     </section>
 
     <details class="wrap privacy" id="privacidad">
@@ -1181,71 +1109,6 @@
       return payload;
     }
 
-    function authHeaders(extra = {}) {
-      const token = localStorage.getItem("vertice-auth-token");
-      return token ? { ...extra, Authorization: `Bearer ${token}` } : extra;
-    }
-
-    async function loadAdminPosts() {
-      const list = document.querySelector("#admin-post-list");
-      list.replaceChildren();
-      try {
-        const posts = await apiRequest("/api/admin/posts", { headers: authHeaders() });
-        for (const post of posts) {
-          const row = document.createElement("div");
-          row.className = "admin-post-row";
-          const title = document.createElement("span");
-          title.textContent = `${post.title} · ${post.status}`;
-          const edit = document.createElement("button");
-          edit.type = "button";
-          edit.className = "btn alt";
-          edit.textContent = "Editar";
-          edit.addEventListener("click", () => fillArticleForm(post));
-          const archive = document.createElement("button");
-          archive.type = "button";
-          archive.className = "btn alt";
-          archive.textContent = "Dar de baja";
-          archive.disabled = post.status === "archived";
-          archive.addEventListener("click", async () => {
-            try {
-              await apiRequest(`/api/admin/posts/${post.id}`, {
-                method: "DELETE",
-                headers: authHeaders()
-              });
-              await loadAdminPosts();
-            } catch (error) {
-              document.querySelector("#account-message").textContent = error.message;
-            }
-          });
-          row.append(title, edit, archive);
-          list.append(row);
-        }
-      } catch (error) {
-        document.querySelector("#account-message").textContent = error.message;
-      }
-    }
-
-    async function fillArticleForm(post) {
-      const form = document.querySelector("#article-form");
-      form.elements.id.value = post.id;
-      form.elements.title.value = post.title || "";
-      form.elements.slug.value = post.slug || "";
-      form.elements.excerpt.value = post.excerpt || "";
-      form.elements.category_slug.value = post.category_slug || "tecnologia";
-      form.elements.status.value = post.status || "draft";
-      form.elements.published_at.value = post.published_at ? post.published_at.slice(0, 10) : "";
-      form.elements.seo_title.value = "";
-      form.elements.meta_description.value = "";
-      form.elements.content_html.value = "";
-      document.querySelector("#article-admin-title").textContent = `Editar: ${post.title}`;
-      const detail = await apiRequest(`/api/posts/${encodeURIComponent(post.slug)}`).catch(() => null);
-      if (detail) {
-        form.elements.content_html.value = detail.content_html || "";
-        form.elements.seo_title.value = detail.seo_title || "";
-        form.elements.meta_description.value = detail.meta_description || "";
-      }
-    }
-
     async function loadComments(slug) {
       const list = document.querySelector("#comment-list");
       list.replaceChildren();
@@ -1311,74 +1174,6 @@
         }
       }
     });
-    document.querySelector("#register-form").addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const form = event.currentTarget;
-      const message = document.querySelector("#account-message");
-      try {
-        const result = await apiRequest("/api/auth/register", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(Object.fromEntries(new FormData(form)))
-        });
-        localStorage.setItem("vertice-auth-token", result.token);
-        localStorage.setItem("vertice-user", JSON.stringify(result.user));
-        message.textContent = result.message;
-        document.querySelector("#article-admin").hidden = false;
-        form.reset();
-        await loadAdminPosts();
-      } catch (error) {
-        message.textContent = error.message;
-      }
-    });
-    document.querySelector("#login-form").addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const form = event.currentTarget;
-      const message = document.querySelector("#account-message");
-      try {
-        const result = await apiRequest("/api/auth/login", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(Object.fromEntries(new FormData(form)))
-        });
-        localStorage.setItem("vertice-auth-token", result.token);
-        localStorage.setItem("vertice-user", JSON.stringify(result.user));
-        message.textContent = `${result.message} ${result.user.name}.`;
-        document.querySelector("#article-admin").hidden = false;
-        form.reset();
-        await loadAdminPosts();
-      } catch (error) {
-        message.textContent = error.message;
-      }
-    });
-    document.querySelector("#new-article-button").addEventListener("click", () => {
-      const form = document.querySelector("#article-form");
-      form.reset();
-      form.elements.id.value = "";
-      document.querySelector("#article-admin-title").textContent = "Nuevo artículo";
-    });
-    document.querySelector("#article-form").addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const form = event.currentTarget;
-      const message = document.querySelector("#account-message");
-      const values = Object.fromEntries(new FormData(form));
-      const id = values.id;
-      delete values.id;
-      try {
-        const result = await apiRequest(id ? `/api/admin/posts/${id}` : "/api/admin/posts", {
-          method: id ? "PUT" : "POST",
-          headers: authHeaders({ "Content-Type": "application/json" }),
-          body: JSON.stringify(values)
-        });
-        message.textContent = result.message || "Artículo guardado.";
-        form.reset();
-        form.elements.id.value = "";
-        document.querySelector("#article-admin-title").textContent = "Nuevo artículo";
-        await loadAdminPosts();
-      } catch (error) {
-        message.textContent = error.message;
-      }
-    });
     document.querySelector("#subscribe-form").addEventListener("submit", async (event) => {
       event.preventDefault();
       const form = event.currentTarget;
@@ -1437,10 +1232,6 @@
     setReadingTimes();
     filterArticles();
     renderArticle();
-    if (localStorage.getItem("vertice-auth-token")) {
-      document.querySelector("#article-admin").hidden = false;
-      loadAdminPosts();
-    }
   </script>
 </body>
 </html>

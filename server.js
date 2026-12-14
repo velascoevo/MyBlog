@@ -301,6 +301,18 @@ const posts = db.prepare(`
 res.json(posts);
 });
 
+app.get("/api/admin/posts/:id", requireAdmin, (req, res) => {
+  const id = Number.parseInt(req.params.id, 10);
+  const post = db.prepare(`
+    SELECT p.*, c.name AS category, c.slug AS category_slug
+    FROM posts p
+    LEFT JOIN categories c ON c.id = p.category_id
+    WHERE p.id = ?
+  `).get(id);
+  if (!post) return res.status(404).json({ error: "Artículo no encontrado." });
+  res.json(post);
+});
+
 app.post("/api/admin/posts", requireAdmin, (req, res) => {
   const title = cleanText(req.body.title, 250);
   const slug = cleanText(req.body.slug, 250).toLocaleLowerCase("es").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
