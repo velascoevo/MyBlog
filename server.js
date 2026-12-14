@@ -48,7 +48,66 @@ function ipHash(req) {
   return crypto.createHash("sha256").update(ip).digest("hex").slice(0, 32);
 }
 
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const hash = crypto.scryptSync(password, salt, 64).toString("hex");
+  return `scrypt:${salt}:${hash}`;
+}
+
+function verifyPassword(password, stored) {
+  if (!stored?.startsWith("scrypt:")) return false;
+  const [, salt, expected] = stored.split(":");
+  const actual = crypto.scryptSync(password, salt, 64).toString("hex");
+  const expectedBuffer = Buffer.from(expected, "hex");
+  const actualBuffer = Buffer.from(actual, "hex");
+  return expectedBuffer.length === actualBuffer.length &&
+    crypto.timingSafeEqual(expectedBuffer, actualBuffer);
+}
+
+const authSecret = process.env.AUTH_SECRET || "vertice-local-development-secret-change-me";
+
+function createAuthToken(user) {
+  const payload = Buffer.from(JSON.stringify({
+    id: user.id,
+    email: user.email,
+    role: user.role,
+    exp: Date.now() + 24 * 60 * 60 * 1000
+  })).toString("base64url");
+  const signature = crypto.createHmac("sha256", authSecret).update(payload).digest("base64url");
+  return `${payload}.${signature}`;
+}
+
+function readAuthToken(req) {
+  const authorization = req.get("authorization");
+  const supplied = authorization?.startsWith("Bearer ")
+    ? authorization.slice(7)
+    : req.get("x-auth-token");
+  if (!supplied) return null;
+  const [payload, signature, extra] = supplied.split(".");
+  if (!payload || !signature || extra) return null;
+  const expected = crypto.createHmac("sha256", authSecret).update(payload).digest("base64url");
+  if (signature.length !== expected.length ||
+      !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return null;
+  try {
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    if (!data.id || data.exp <= Date.now()) return null;
+    return data;
+  } catch (_) {
+    return null;
+  }
+}
+
 function requireAdmin(req, res, next) {
+  const tokenData = readAuthToken(req);
+  if (tokenData) {
+    const user = db.prepare(
+      "SELECT id, name, email, role, is_active FROM users WHERE id = ?"
+    ).get(tokenData.id);
+    if (user?.is_active && (user.role === "admin" || user.role === "editor" || user.role === "author")) {
+      req.user = user;
+      return next();
+    }
+  }
   const expected = process.env.ADMIN_TOKEN;
   if (!expected) return res.status(503).json({ error: "ADMIN_TOKEN no está configurado." });
   const supplied = req.get("x-admin-token");
@@ -56,6 +115,9 @@ function requireAdmin(req, res, next) {
       !crypto.timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))) {
     return res.status(401).json({ error: "No autorizado." });
   }
+  req.user = db.prepare(
+    "SELECT id, name, email, role, is_active FROM users WHERE role = 'admin' LIMIT 1"
+  ).get();
   next();
 }
 
@@ -97,6 +159,51 @@ app.get("/api/posts/:slug", (req, res) => {
   if (!post) return res.status(404).json({ error: "Artículo no encontrado." });
   db.prepare("UPDATE posts SET view_count = view_count + 1 WHERE id = ?").run(post.id);
   res.json(post);
+});
+
+app.post("/api/auth/register", (req, res) => {
+  const name = cleanText(req.body.name, 100);
+  const email = cleanText(req.body.email, 254).toLocaleLowerCase("es");
+  const password = typeof req.body.password === "string" ? req.body.password : "";
+  if (!name || !isEmail(email) || password.length < 8) {
+    return res.status(400).json({ error: "Usa un nombre y un correo válido; la contraseña debe tener 8 caracteres." });
+  }
+  try {
+    const result = db.prepare(`
+      INSERT INTO users (name, email, password_hash, role)
+      VALUES (?, ?, ?, 'author')
+    `).run(name, email, hashPassword(password));
+    const user = db.prepare(
+      "SELECT id, name, email, role, is_active FROM users WHERE id = ?"
+    ).get(result.lastInsertRowid);
+    res.status(201).json({
+      message: "Registro completado.",
+      token: createAuthToken(user),
+      user: { id: user.id, name: user.name, email: user.email, role: user.role }
+    });
+  } catch (error) {
+    if (String(error.message).includes("UNIQUE")) {
+      return res.status(409).json({ error: "Ya existe una cuenta con ese correo." });
+    }
+    console.error(error);
+    res.status(500).json({ error: "No se pudo crear la cuenta." });
+  }
+});
+
+app.post("/api/auth/login", (req, res) => {
+  const email = cleanText(req.body.email, 254).toLocaleLowerCase("es");
+  const password = typeof req.body.password === "string" ? req.body.password : "";
+  const user = db.prepare(
+    "SELECT id, name, email, password_hash, role, is_active FROM users WHERE email = ?"
+  ).get(email);
+  if (!user?.is_active || !verifyPassword(password, user.password_hash)) {
+    return res.status(401).json({ error: "Correo o contraseña incorrectos." });
+  }
+  res.json({
+    message: "Sesión iniciada.",
+    token: createAuthToken(user),
+    user: { id: user.id, name: user.name, email: user.email, role: user.role }
+  });
 });
 
 app.post("/api/subscribers", (req, res) => {
@@ -180,6 +287,20 @@ app.post("/api/analytics", (req, res) => {
   res.status(204).end();
 });
 
+app.get("/api/admin/posts", requireAdmin, (req, res) => {
+const posts = db.prepare(`
+  SELECT p.id, p.title, p.slug, p.excerpt, p.status, p.featured,
+         p.published_at, p.scheduled_at, p.updated_at,
+         c.name AS category, c.slug AS category_slug,
+         u.name AS author_name
+  FROM posts p
+  LEFT JOIN categories c ON c.id = p.category_id
+  LEFT JOIN users u ON u.id = p.author_id
+  ORDER BY p.updated_at DESC
+`).all();
+res.json(posts);
+});
+
 app.post("/api/admin/posts", requireAdmin, (req, res) => {
   const title = cleanText(req.body.title, 250);
   const slug = cleanText(req.body.slug, 250).toLocaleLowerCase("es").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -190,8 +311,9 @@ app.post("/api/admin/posts", requireAdmin, (req, res) => {
     const result = db.prepare(`
       INSERT INTO posts (author_id, category_id, title, slug, excerpt, content_html, status,
                          published_at, scheduled_at, seo_title, meta_description, canonical_url)
-      VALUES ((SELECT id FROM users WHERE role = 'admin' LIMIT 1), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
+      req.user?.id || db.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").get()?.id,
       category?.id || null, title, slug, cleanText(req.body.excerpt, 500), content,
       cleanText(req.body.status, 20) || "draft",
       cleanText(req.body.published_at, 30) || null,
@@ -206,6 +328,55 @@ app.post("/api/admin/posts", requireAdmin, (req, res) => {
     console.error(error);
     res.status(500).json({ error: "No se pudo crear el artículo." });
   }
+});
+
+app.put("/api/admin/posts/:id", requireAdmin, (req, res) => {
+  const id = Number.parseInt(req.params.id, 10);
+  const existing = db.prepare("SELECT * FROM posts WHERE id = ?").get(id);
+  if (!existing) return res.status(404).json({ error: "Artículo no encontrado." });
+  const title = cleanText(req.body.title, 250) || existing.title;
+  const slug = cleanText(req.body.slug, 250).toLocaleLowerCase("es").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || existing.slug;
+  const content = typeof req.body.content_html === "string" ? cleanText(req.body.content_html, 200000) : existing.content_html;
+  const statusValues = ["draft", "review", "scheduled", "published", "archived"];
+  const status = statusValues.includes(req.body.status) ? req.body.status : existing.status;
+  const category = db.prepare("SELECT id FROM categories WHERE slug = ?").get(cleanText(req.body.category_slug, 80));
+  try {
+    db.prepare(`
+      INSERT INTO post_revisions (post_id, author_id, title, excerpt, content_html, status)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(existing.id, req.user?.id || existing.author_id, existing.title, existing.excerpt, existing.content_html, existing.status);
+    db.prepare(`
+      UPDATE posts
+      SET title = ?, slug = ?, excerpt = ?, content_html = ?, status = ?,
+          category_id = ?, published_at = ?, scheduled_at = ?, seo_title = ?,
+          meta_description = ?, canonical_url = ?, updated_at = datetime('now')
+      WHERE id = ?
+    `).run(
+      title, slug, cleanText(req.body.excerpt, 500) || existing.excerpt,
+      content, status, category?.id || existing.category_id,
+      cleanText(req.body.published_at, 30) || existing.published_at,
+      cleanText(req.body.scheduled_at, 30) || existing.scheduled_at,
+      cleanText(req.body.seo_title, 250) || title,
+      cleanText(req.body.meta_description, 500) || existing.meta_description,
+      cleanText(req.body.canonical_url, 500) || existing.canonical_url,
+      id
+    );
+    res.json({ message: "Artículo actualizado.", id, slug });
+  } catch (error) {
+    if (String(error.message).includes("UNIQUE")) return res.status(409).json({ error: "El slug ya existe." });
+    console.error(error);
+    res.status(500).json({ error: "No se pudo actualizar el artículo." });
+  }
+});
+
+app.delete("/api/admin/posts/:id", requireAdmin, (req, res) => {
+  const id = Number.parseInt(req.params.id, 10);
+  const existing = db.prepare("SELECT id, status FROM posts WHERE id = ?").get(id);
+  if (!existing) return res.status(404).json({ error: "Artículo no encontrado." });
+  db.prepare(
+    "UPDATE posts SET status = 'archived', updated_at = datetime('now') WHERE id = ?"
+  ).run(id);
+  res.json({ message: "Artículo dado de baja.", id });
 });
 
 app.get("/api/admin/stats", requireAdmin, (req, res) => {

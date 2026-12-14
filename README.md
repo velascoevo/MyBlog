@@ -132,8 +132,16 @@ Los respaldos se guardan en `backups/`.
 - `POST /api/posts/:slug/comments`: envía un comentario para moderación.
 - `POST /api/contact`: recibe nombre, correo, asunto y mensaje.
 - `POST /api/analytics`: registra un evento analítico.
+- `POST /api/auth/register`: registra una cuenta con nombre, correo y contraseña.
+- `POST /api/auth/login`: inicia sesión y devuelve el token de usuario.
+- `GET /api/admin/posts`: lista todos los artículos; requiere iniciar sesión.
+- `POST /api/admin/posts`: crea un artículo; requiere iniciar sesión.
+- `PUT /api/admin/posts/:id`: modifica un artículo y conserva una revisión anterior.
+- `DELETE /api/admin/posts/:id`: da de baja un artículo archivándolo.
 - `GET /api/admin/stats`: estadísticas internas; requiere `X-Admin-Token`.
-- `POST /api/admin/posts`: crea un artículo; requiere `X-Admin-Token`.
 
 El esquema cubre usuarios y permisos, categorías, etiquetas, artículos, revisiones,
 suscriptores, comentarios, mensajes de contacto, analítica, configuración y medios.
+Las cuentas se crean desde el apartado **Cuenta y administración**. Las contraseñas se
+guardan con derivación `scrypt` y las sesiones usan tokens firmados. Para producción,
+define `AUTH_SECRET` con un valor aleatorio largo y `ADMIN_TOKEN` para operaciones administrativas externas.
