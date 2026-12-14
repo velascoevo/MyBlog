@@ -928,7 +928,7 @@
   <script>
     const defaultTitle = document.title;
     const defaultDescription = document.querySelector('meta[name="description"]').content;
-    const cards = [...document.querySelectorAll(".article-card")];
+    let cards = [...document.querySelectorAll(".article-card")];
     const reader = document.querySelector("#article-reader");
     const articleBody = document.querySelector("#article-body");
     const progress = document.querySelector("#reading-progress");
@@ -943,7 +943,8 @@
 
       for (const card of cards) {
         const template = document.querySelector(`#content-${card.dataset.slug}`);
-        const searchableText = `${card.textContent} ${template.content.textContent}`.toLocaleLowerCase("es");
+        const templateText = template?.content.textContent || "";
+        const searchableText = `${card.textContent} ${templateText}`.toLocaleLowerCase("es");
         const matches = (category === "all" || card.dataset.category === category) && searchableText.includes(query);
         card.hidden = !matches;
         if (matches) visible += 1;
@@ -957,11 +958,84 @@
     function setReadingTimes() {
       for (const card of cards) {
         const template = document.querySelector(`#content-${card.dataset.slug}`);
-        const wordCount = template.content.textContent.trim().split(/\s+/u).length;
+        const wordCount = template
+          ? template.content.textContent.trim().split(/\s+/u).length
+          : (card.dataset.contentText || card.textContent).trim().split(/\s+/u).length;
         const minutes = Math.max(1, Math.ceil(wordCount / 200));
         const readTime = card.querySelector("[data-reading-time]");
         readTime.dataset.minutes = String(minutes);
         readTime.textContent = `${minutes} min de lectura`;
+      }
+    }
+
+    async function refreshFeaturedArticles() {
+      try {
+        const posts = await fetch("/api/posts?limit=3").then((response) => {
+          if (!response.ok) throw new Error("No se pudieron cargar los artículos.");
+          return response.json();
+        });
+        if (!posts.length) return;
+
+        const grid = document.querySelector(".articles-grid");
+        grid.replaceChildren();
+        const categoryNames = {
+          tecnologia: "Tecnología",
+          diseno: "Diseño",
+          bienestar: "Bienestar digital"
+        };
+
+        for (const post of posts) {
+          const article = document.createElement("article");
+          article.className = "article-card";
+          article.dataset.category = post.category_slug || "tecnologia";
+          article.dataset.slug = post.slug;
+          article.dataset.contentText = `${post.title} ${post.excerpt || ""}`;
+
+          const cardArt = document.createElement("div");
+          cardArt.className = `card-art ${post.category_slug === "diseno" ? "design" : post.category_slug === "bienestar" ? "culture" : ""}`;
+          cardArt.setAttribute("aria-hidden", "true");
+          const symbol = document.createElement("span");
+          symbol.className = "card-symbol";
+          symbol.textContent = post.category_slug === "diseno" ? "◇" : post.category_slug === "bienestar" ? "◌" : "✳";
+          cardArt.append(symbol);
+
+          const content = document.createElement("div");
+          content.className = "card-content";
+          const category = document.createElement("p");
+          category.className = "category";
+          category.append(`${categoryNames[post.category_slug] || post.category || "Artículo"} · `);
+          const readTime = document.createElement("span");
+          readTime.dataset.readingTime = "";
+          readTime.textContent = "1 min de lectura";
+          category.append(readTime);
+
+          const title = document.createElement("h3");
+          title.textContent = post.title;
+          const excerpt = document.createElement("p");
+          excerpt.textContent = post.excerpt || "Artículo publicado en Vértice.";
+          const meta = document.createElement("div");
+          meta.className = "card-meta";
+          const date = document.createElement("time");
+          const dateValue = post.published_at || post.updated_at || post.created_at;
+          date.dateTime = String(dateValue).slice(0, 10);
+          date.textContent = new Intl.DateTimeFormat("es", { day:"2-digit", month:"short", year:"numeric" })
+            .format(new Date(`${date.dateTime}T12:00:00`));
+          const link = document.createElement("a");
+          link.className = "article-open";
+          link.href = `?articulo=${encodeURIComponent(post.slug)}`;
+          link.textContent = "Leer guía →";
+          meta.append(date, link);
+          content.append(category, title, excerpt, meta);
+          article.append(cardArt, content);
+          grid.append(article);
+        }
+
+        cards = [...document.querySelectorAll(".article-card")];
+        setReadingTimes();
+        filterArticles();
+        if (activeSlug) renderArticle();
+      } catch (_) {
+        // Keep the static fallback articles if the API is temporarily unavailable.
       }
     }
 
@@ -1006,7 +1080,7 @@
       document.head.append(schema);
     }
 
-    function renderArticle() {
+    async function renderArticle() {
       const slug = new URLSearchParams(location.search).get("articulo");
       if (slug && slug === activeSlug && !reader.hidden) return;
       if (!slug) {
@@ -1050,10 +1124,26 @@
       document.querySelector("#reader-title").textContent = title;
       document.querySelector("#reader-category").textContent = category;
       document.querySelector("#reader-meta").textContent = `${new Intl.DateTimeFormat("es", { dateStyle: "long" }).format(new Date(`${date}T12:00:00`))} · ${card.querySelector("[data-reading-time]").textContent}`;
-      articleBody.replaceChildren(template.content.cloneNode(true));
+      if (template) {
+        articleBody.replaceChildren(template.content.cloneNode(true));
+      } else {
+        try {
+          const post = await fetch(`/api/posts/${encodeURIComponent(slug)}`).then((response) => {
+            if (!response.ok) throw new Error("No se pudo cargar el artículo.");
+            return response.json();
+          });
+          articleBody.innerHTML = post.content_html || `<p class="lead">${post.excerpt || ""}</p>`;
+        } catch (error) {
+          articleBody.textContent = error.message;
+        }
+      }
 
       const toc = document.querySelector("#toc-list");
-      toc.replaceChildren(...[...articleBody.querySelectorAll("h2")].map((heading) => {
+      const headings = [...articleBody.querySelectorAll("h2")];
+      headings.forEach((heading, index) => {
+        if (!heading.id) heading.id = `seccion-${index + 1}`;
+      });
+      toc.replaceChildren(...headings.map((heading) => {
         const item = document.createElement("li");
         const link = document.createElement("a");
         link.href = `#${heading.id}`;
@@ -1232,6 +1322,7 @@
     setReadingTimes();
     filterArticles();
     renderArticle();
+    refreshFeaturedArticles();
   </script>
 </body>
 </html>

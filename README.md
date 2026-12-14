@@ -150,3 +150,4 @@ define `AUTH_SECRET` con un valor aleatorio largo y `ADMIN_TOKEN` para operacion
 
 - `/auth.html`: registro e inicio de sesión de usuarios.
 - `/admin.html`: interfaz separada para crear, modificar y dar de baja artículos.
+- `/`: muestra las tres publicaciones con las modificaciones o altas más recientes.

@@ -127,7 +127,8 @@ app.get("/api/posts", (req, res) => {
   const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 12, 1), 100);
   let sql = `
     SELECT p.id, p.title, p.slug, p.excerpt, p.status, p.featured,
-           p.published_at, p.reading_time_minutes, c.name AS category,
+           p.published_at, p.updated_at, p.created_at, p.reading_time_minutes,
+           c.name AS category,
            c.slug AS category_slug
     FROM posts p
     LEFT JOIN categories c ON c.id = p.category_id
@@ -142,7 +143,7 @@ app.get("/api/posts", (req, res) => {
     sql += " AND (lower(p.title) LIKE ? OR lower(p.excerpt) LIKE ?)";
     params.push(`%${query}%`, `%${query}%`);
   }
-  sql += " ORDER BY p.published_at DESC LIMIT ?";
+  sql += " ORDER BY COALESCE(p.updated_at, p.published_at, p.created_at) DESC, p.published_at DESC, p.id DESC LIMIT ?";
   params.push(limit);
   res.json(db.prepare(sql).all(...params));
 });
